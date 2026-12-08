@@ -102,10 +102,6 @@ on charger
     chown system system /sys/class/leds/red/brightness
     chown system system /sys/class/leds/green/brightness
 
-    wait /dev/block/platform/bootdevice/by-name/cache 1
-    start vendor.light-default
-    start vendor.health-default
-
     # Stop bootprof
     write /proc/bootprof "0"
 
@@ -120,7 +116,6 @@ on fs
     write /proc/bootprof "INIT:Mount_START"
     write /sys/kernel/tracing/trace_marker "B|1|Mount"
     mount_all --early
-    exec /system/bin/tune2fs -O has_journal -u 10010 -r 4096 /dev/block/by-name/userdata
     write /sys/kernel/tracing/trace_marker "E"
     write /proc/bootprof "INIT:Mount_END"
 
@@ -1127,17 +1122,6 @@ on property:persist.vendor.mediatek.fg.log.enable=1
     write /dev/gauge/FG_daemon_log_level 7
     write /proc/sys/kernel/printk 8
 
-# add charge_logger service for dump charge message
-on property:sys.boot_completed=1
-    start charge_logger
-service charge_logger /vendor/bin/charge_logger
-    class last_start
-    user system
-    group system system wakelock
-    disabled
-    oneshot
-    seclabel u:r:charge_logger:s0
-
 # add loghidl client
 service loghidlsysservice /system/bin/loghidlsysservice
     class main
@@ -1185,14 +1169,6 @@ on property:ro.boot.crash_reason=*
 on boot
     insmod /vendor/lib/modules/fpsgo.ko
 
-# VSIM service (vendor OSI)
-service osi /system/bin/osi
-    class main
-    user root
-    disabled
-    oneshot
-    #seclabel u:r:osi:s0
-
 #code for HTH-299443 by LONGCHEER at 2024.4.2 start
 service initprop_bin /system/vendor/bin/initprop_bin
     class main
@@ -1215,29 +1191,3 @@ on property:ro.vendor.ril.factory_id=*
 on late-init && property:ro.build.type=user && property:ro.debuggable=1
     mount debugfs debugfs /sys/kernel/debug
     chmod 0755 /sys/kernel/debug
-
-service vendor.health-default /vendor/bin/hw/android.hardware.health-service.example
-    class hal
-    user system
-    group system
-    capabilities WAKE_ALARM BLOCK_SUSPEND
-    file /dev/kmsg w
-
-#service vendor.charger /vendor/bin/hw/android.hardware.health-service.example --charger
-#    class charger
-#    seclabel u:r:charger_vendor:s0
-#    user system
-#    group system wakelock input
-#    capabilities SYS_BOOT
-#    file /dev/kmsg w
-#    file /sys/fs/pstore/console-ramoops-0 r
-#    file /sys/fs/pstore/console-ramoops r
-#    file /proc/last_kmsg r
-
-service charger /system/bin/charger
-    class charger
-    critical
-    user root
-    #seclabel u:r:charger:s0
-    group system graphics
-    seclabel u:r:healthd:s0
